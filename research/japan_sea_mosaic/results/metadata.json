@@ -1,0 +1,7 @@
+{
+  "ais_rate_used": 0.6,
+  "calibrated_from_gfw": false,
+  "n_trials": 1000,
+  "n_trials_subsets": 400,
+  "quick": false
+}

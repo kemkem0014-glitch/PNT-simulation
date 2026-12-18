@@ -1,0 +1,57 @@
+name: Japan Sea mosaic analysis (RQ1)
+
+on:
+  workflow_dispatch:
+    inputs:
+      fetch_gfw:
+        description: "GFWから日本海の集計値を取得して校正する（Secrets に GFW_TOKEN が必要）"
+        type: boolean
+        default: false
+      start:
+        description: "取得開始日 (YYYY-MM-DD)"
+        default: "2025-01-01"
+      end:
+        description: "取得終了日 (YYYY-MM-DD)"
+        default: "2025-12-31"
+  push:
+    paths:
+      - 'research/japan_sea_mosaic/*.py'
+      - '.github/workflows/japan-sea-mosaic.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: research/japan_sea_mosaic
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: python -m pip install -r requirements.txt
+      - name: Tests
+        run: python -m pytest -q tests
+      - name: Fetch GFW aggregate (optional)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.fetch_gfw }}
+        env:
+          GFW_TOKEN: ${{ secrets.GFW_TOKEN }}
+        run: python fetch_gfw.py --start "${{ inputs.start }}" --end "${{ inputs.end }}"
+      - name: Run mosaic analysis
+        run: python -u mosaic_analysis.py
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results data 2>/dev/null || git add results
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Japan Sea mosaic analysis: update results"
+            git push
+          fi
